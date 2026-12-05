@@ -29,3 +29,20 @@ export interface RegistrationResult {
   message: string
   emailConfirmationRequired: boolean
 }
+
+export type WorkspaceRole = 'OWNER' | 'ADMIN' | 'MEMBER'
+
+export interface Workspace {
+  id: string
+  name: string
+  description: string | null
+  createdBy: string
+  role: WorkspaceRole
+  createdAt: string
+  updatedAt: string
+}
+
+export interface WorkspaceInput {
+  name: string
+  description: string
+}

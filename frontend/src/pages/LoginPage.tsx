@@ -26,7 +26,7 @@ export function LoginPage() {
     try {
       await login({ email: email.trim(), password })
       setPassword('')
-      navigate('/profile', { replace: true })
+      navigate('/workspaces', { replace: true })
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {

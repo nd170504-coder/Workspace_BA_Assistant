@@ -93,6 +93,7 @@ async function mockApi(page: Page) {
       }
       return respond(200, user)
     }
+    if (path === '/api/workspaces') return respond(200, [])
     return respond(404, {})
   })
   return state
@@ -104,6 +105,8 @@ async function login(page: Page) {
   await page.getByLabel('Email', { exact: true }).fill('member@example.com')
   await page.getByLabel('Mật khẩu', { exact: true }).fill('password123')
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+  await expect(page).toHaveURL(/\/workspaces$/)
+  await page.getByRole('link', { name: 'Tài khoản', exact: true }).click()
   await expect(page).toHaveURL(/\/profile$/)
   await expect(page.getByRole('heading', { name: 'Xin chào, Nguyễn Bá Đoàn.' })).toBeVisible()
 }
@@ -145,6 +148,8 @@ test('login handles bad credentials, restores on reload and refreshes expired ac
   await expect(page.getByRole('alert')).toContainText('Email hoặc mật khẩu chưa đúng')
   await page.getByLabel('Mật khẩu', { exact: true }).fill('password123')
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+  await expect(page).toHaveURL(/\/workspaces$/)
+  await page.getByRole('link', { name: 'Tài khoản', exact: true }).click()
   await expect(page).toHaveURL(/\/profile$/)
   await expect(page.getByText('member@example.com').first()).toBeVisible()
   expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0)

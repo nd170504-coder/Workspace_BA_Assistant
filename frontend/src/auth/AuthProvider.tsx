@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ApiError, authApi, errorMessage } from '../api/client'
-import type { AuthSession, LoginInput, User } from '../api/types'
+import type { AuthSession, LoginInput } from '../api/types'
 import { AuthContext } from './context'
 import type { AuthStatus } from './context'
 
@@ -67,18 +67,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (generation === epoch.current) setState(next)
   }, [])
 
-  const profile = useCallback(async (): Promise<User> => {
+  const authorized = useCallback(async <T,>(operation: (accessToken: string) => Promise<T>): Promise<T> => {
     if (!state.session) throw new ApiError(401, 'Vui lòng đăng nhập để tiếp tục.')
     const generation = epoch.current
     try {
-      return await authApi.profile(state.session.accessToken)
+      const result = await operation(state.session.accessToken)
+      if (generation !== epoch.current) throw new ApiError(401, 'Phiên đăng nhập đã thay đổi.')
+      return result
     } catch (error) {
       if (!(error instanceof ApiError) || error.status !== 401) throw error
+      if (generation !== epoch.current) throw error
+      let session: AuthSession
       try {
-        const session = await authApi.refresh()
+        session = await authApi.refresh()
         if (generation !== epoch.current) throw new ApiError(401, 'Phiên đăng nhập đã thay đổi.')
         setState({ status: 'authenticated', session, issue: null })
-        return await authApi.profile(session.accessToken)
       } catch (refreshError) {
         if (generation === epoch.current && refreshError instanceof ApiError
           && [401, 403, 409].includes(refreshError.status)) {
@@ -86,12 +89,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         throw refreshError
       }
+      const result = await operation(session.accessToken)
+      if (generation !== epoch.current) throw new ApiError(401, 'Phiên đăng nhập đã thay đổi.')
+      return result
     }
   }, [state.session])
 
+  const profile = useCallback(() => authorized(authApi.profile), [authorized])
+
   const value = useMemo(() => ({
-    ...state, notice, login, logout, retry, profile,
-  }), [state, notice, login, logout, retry, profile])
+    ...state, notice, login, logout, retry, profile, authorized,
+  }), [state, notice, login, logout, retry, profile, authorized])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

@@ -24,7 +24,22 @@ redirect URL đã khai báo với Supabase. Dùng hostname localhost nhất quá
 - /register: đăng ký và hướng dẫn xác nhận email.
 - /auth/callback: nhận kết quả xác nhận, xóa fragment/query khỏi URL, dẫn về login.
 - /profile: trang hồ sơ được bảo vệ; gọi GET /api/users/me.
-- /: chuyển tới trang hồ sơ hoặc đăng nhập tùy trạng thái phiên.
+- /workspaces: danh sách Workspace, tìm kiếm và tạo Workspace mới.
+- /workspaces/:id: chi tiết, quyền truy cập và chỉnh sửa dành cho OWNER/ADMIN.
+- /: chuyển tới Workspace hoặc đăng nhập tùy trạng thái phiên.
+
+## Workspace
+
+Sau đăng nhập, ứng dụng mở `/workspaces`. Giao diện dùng API backend thật:
+`GET/POST /api/workspaces` và `GET/PATCH /api/workspaces/{id}`.
+Tên tối đa 150 ký tự, mô tả tối đa 10.000 ký tự; xóa mô tả bằng chuỗi rỗng.
+Danh sách chỉ hiển thị Workspace đã tham gia. MEMBER chỉ xem; OWNER/ADMIN
+có thể chỉnh sửa. Quyền luôn được backend kiểm tra lại.
+
+API Workspace gửi bearer token từ bộ nhớ; khi bị 401, ứng dụng refresh phiên
+và thử lại một lần. Có trạng thái tải, danh sách trống, không tìm thấy, lỗi và thử lại.
+Hộp thoại hỗ trợ bàn phím và giữ nội dung nhập khi lưu thất bại.
+Jira và phân tích AI hiện hiển thị “Sắp có”, chưa gọi API cho các chức năng này.
 
 ## Cấu trúc
 

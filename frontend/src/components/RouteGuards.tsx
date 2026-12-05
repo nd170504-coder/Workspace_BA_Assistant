@@ -11,7 +11,7 @@ export function LoadingScreen() {
 export function GuestRoute({ children }: { children: ReactNode }) {
   const { status } = useAuth()
   if (status === 'loading') return <LoadingScreen />
-  if (status === 'authenticated') return <Navigate to="/profile" replace />
+  if (status === 'authenticated') return <Navigate to="/workspaces" replace />
   return children
 }
 

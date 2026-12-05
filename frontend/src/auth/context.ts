@@ -12,6 +12,7 @@ export interface AuthContextValue {
   logout: () => Promise<void>
   retry: () => Promise<void>
   profile: () => Promise<User>
+  authorized: <T>(operation: (accessToken: string) => Promise<T>) => Promise<T>
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

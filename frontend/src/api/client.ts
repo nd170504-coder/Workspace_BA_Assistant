@@ -1,4 +1,4 @@
-import type { AuthSession, LoginInput, RegisterInput, RegistrationResult, User } from './types'
+import type { AuthSession, LoginInput, RegisterInput, RegistrationResult, User, Workspace, WorkspaceInput } from './types'
 
 const API_URL = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080').replace(/\/+$/, '')
 
@@ -57,8 +57,8 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       400: 'Thông tin chưa hợp lệ. Hãy kiểm tra lại các trường.',
       401: 'Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.',
       403: 'Yêu cầu chưa được chấp nhận. Tài khoản có thể bị giới hạn hoặc phiên bảo mật đã thay đổi.',
-      404: 'Không tìm thấy hồ sơ người dùng.',
-      409: 'Email này đã liên kết với một hồ sơ khác. Vui lòng liên hệ người quản trị.',
+      404: path.startsWith('/api/workspaces') ? 'Không tìm thấy Workspace hoặc bạn không có quyền truy cập.' : 'Không tìm thấy hồ sơ người dùng.',
+      409: path.startsWith('/api/workspaces') ? 'Dữ liệu bị xung đột. Vui lòng tải lại và thử lại.' : 'Email này đã liên kết với một hồ sơ khác. Vui lòng liên hệ người quản trị.',
       429: 'Bạn đã thử quá nhiều lần. Hãy chờ một lát rồi thử lại.',
     }
     throw new ApiError(response.status,
@@ -126,6 +126,23 @@ export const authApi = {
   logout: () => withSessionLock(() => authPost<void>('logout')),
   profile: (accessToken: string) => request<User>('/api/users/me', {
     headers: { Authorization: 'Bearer ' + accessToken },
+  }),
+}
+
+export const workspaceApi = {
+  list: (token: string) => request<Workspace[]>('/api/workspaces', {
+    headers: { Authorization: 'Bearer ' + token },
+  }),
+  get: (token: string, id: string) => request<Workspace>('/api/workspaces/' + encodeURIComponent(id), {
+    headers: { Authorization: 'Bearer ' + token },
+  }),
+  create: (token: string, input: WorkspaceInput) => request<Workspace>('/api/workspaces', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  }),
+  update: (token: string, id: string, input: WorkspaceInput) => request<Workspace>('/api/workspaces/' + encodeURIComponent(id), {
+    method: 'PATCH', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
   }),
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { errorMessage } from '../api/client'
 import type { User } from '../api/types'
 import { useAuth } from '../auth/useAuth'
@@ -51,6 +51,7 @@ export function ProfilePage() {
 
   return <div className="profile-layout">
     <header className="app-header"><Brand /><div className="header-actions">
+      <Link className="button button-outline button-small" to="/workspaces"><Icon name="grid" />Workspace</Link>
       <span className="header-user"><span className="avatar avatar-small">{initials}</span>{name}</span>
       <button className="button button-outline button-small" onClick={() => void signOut()} disabled={leaving}>
         <Icon name="logout" />{leaving ? 'Đang thoát…' : 'Đăng xuất'}
@@ -78,9 +79,9 @@ export function ProfilePage() {
         </dl>
       </section>
       <div className="profile-next"><span className="next-symbol"><Icon name="file" /></span>
-        <div><span className="section-label">NỀN TẢNG ĐÃ SẴN SÀNG</span><h2>Từ đây, bắt đầu xây không gian làm việc.</h2>
-          <p>Workspace và kết nối Jira sẽ được bổ sung ở bước tiếp theo.</p></div>
-        <span className="coming-badge">Sắp có</span></div>
+        <div><span className="section-label">KHÔNG GIAN CỦA BẠN</span><h2>Cùng đội ngũ, bắt đầu từ Workspace.</h2>
+          <p>Tạo không gian làm việc và tập hợp các dự án của bạn.</p>
+          <Link className="text-link" to="/workspaces">Mở Workspace →</Link></div></div>
       <footer className="profile-footer">Workspace BA Assistant <span>Rõ yêu cầu. Vững quyết định.</span></footer>
     </main>
   </div>
