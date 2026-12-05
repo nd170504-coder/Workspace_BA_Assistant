@@ -110,4 +110,37 @@ class JiraClientTest {
         }
         server.verify();
     }
+
+    @Test
+    void issueSearchUsesEnhancedPostEndpointWithNumericProjectAndCursor() {
+        server.expect(requestTo(SITE + "/rest/api/3/search/jql"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header("Authorization", "Basic " + Base64.getEncoder().encodeToString("email:token".getBytes(StandardCharsets.UTF_8))))
+                .andExpect(content().json("""
+                        {"jql":"project = 10001 ORDER BY created ASC, key ASC","maxResults":100,
+                         "fields":["summary","description","issuetype","status","parent","created","updated","project"],
+                         "nextPageToken":"cursor-two"}
+                        """))
+                .andRespond(withSuccess("{\"isLast\":true,\"issues\":[]}", MediaType.APPLICATION_JSON));
+        assertTrue(client.issues(SITE, CLOUD, JiraTokenType.UNSCOPED, "email", "token", "10001", "cursor-two").isLast());
+        server.verify();
+    }
+
+    @Test
+    void projectLookupUsesGatewayAndRejectsMismatchedProjectIdentity() {
+        server.expect(requestTo("https://api.atlassian.com/ex/jira/" + CLOUD + "/rest/api/3/project/10001"))
+                .andRespond(withSuccess("{\"id\":\"10002\",\"key\":\"OTHER\",\"name\":\"Other project\"}", MediaType.APPLICATION_JSON));
+        assertEquals("JIRA_INVALID_RESPONSE", assertThrows(JiraException.class,
+                () -> client.project(SITE, CLOUD, JiraTokenType.SCOPED, "email", "token", "10001")).getCode());
+        assertThrows(JiraException.class, () -> client.issues(SITE, CLOUD, JiraTokenType.UNSCOPED, "email", "token", "10001 OR project = 2", null));
+        server.verify();
+    }
+
+    @Test
+    void nonFinalSearchPageMustHaveCursor() {
+        server.expect(anything()).andRespond(withSuccess("{\"isLast\":false,\"issues\":[]}", MediaType.APPLICATION_JSON));
+        assertEquals("JIRA_INVALID_RESPONSE", assertThrows(JiraException.class,
+                () -> client.issues(SITE, CLOUD, JiraTokenType.UNSCOPED, "email", "token", "10001", null)).getCode());
+        server.verify();
+    }
 }

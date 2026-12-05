@@ -13,6 +13,9 @@ import org.springframework.web.client.*;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
+import java.util.Map;
+import java.util.LinkedHashMap;
+import java.util.function.Supplier;
 
 @Component
 public class JiraClient {
@@ -53,6 +56,42 @@ public class JiraClient {
         return new JiraSpacePage(page.startAt(), page.maxResults(), page.total(), isLast, List.copyOf(page.values()));
     }
 
+    public ProjectDetails project(String siteUrl, String cloudId, JiraTokenType type, String email, String token, String projectId) {
+        requireProjectId(projectId);
+        ProjectDetails project = read(baseUrl(siteUrl, cloudId, type) + "/rest/api/3/project/" + projectId,
+                email, token, ProjectDetails.class);
+        if (project == null || !projectId.equals(project.id()) || project.key() == null || project.key().isBlank()
+                || project.key().length() > 100 || project.name() == null || project.name().isBlank()
+                || project.name().length() > 255) throw invalidResponse();
+        return project;
+    }
+
+    public IssueSearchPage issues(String siteUrl, String cloudId, JiraTokenType type, String email, String token,
+                                  String projectId, String nextPageToken) {
+        requireProjectId(projectId);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("jql", "project = " + projectId + " ORDER BY created ASC, key ASC");
+        body.put("maxResults", 100);
+        body.put("fields", List.of("summary", "description", "issuetype", "status", "parent", "created", "updated", "project"));
+        if (nextPageToken != null) body.put("nextPageToken", nextPageToken);
+        IssueSearchPage page = execute(() -> client.post()
+                .uri(baseUrl(siteUrl, cloudId, type) + "/rest/api/3/search/jql")
+                .accept(MediaType.APPLICATION_JSON).contentType(MediaType.APPLICATION_JSON)
+                .headers(headers -> headers.setBasicAuth(email, token, StandardCharsets.UTF_8))
+                .body(body).retrieve()
+                .onStatus(status -> status.is3xxRedirection(), (request, response) -> { throw redirectRejected(); })
+                .body(IssueSearchPage.class));
+        if (page == null || page.issues() == null || page.issues().size() > 100 || page.isLast() == null
+                || (!page.isLast() && (page.nextPageToken() == null || page.nextPageToken().isBlank()))) throw invalidResponse();
+        return page;
+    }
+
+    private static void requireProjectId(String id) {
+        if (id == null || !id.matches("[0-9]{1,30}")) {
+            throw new JiraException(HttpStatus.BAD_REQUEST, "JIRA_INVALID_PROJECT_ID", "Use numeric Jira project IDs from the available Spaces endpoint.");
+        }
+    }
+
     private static String baseUrl(String siteUrl, String cloudId, JiraTokenType type) {
         String normalized = JiraSiteUrl.normalize(siteUrl);
         if (type != JiraTokenType.SCOPED) return normalized;
@@ -63,17 +102,21 @@ public class JiraClient {
     }
 
     private <T> T read(String url, String email, String token, Class<T> resultType) {
-        try {
-            return client.get().uri(url).accept(MediaType.APPLICATION_JSON)
+        return execute(() -> client.get().uri(url).accept(MediaType.APPLICATION_JSON)
                     .headers(headers -> {
                         if (email != null) headers.setBasicAuth(email, token, StandardCharsets.UTF_8);
                     }).retrieve()
                     .onStatus(status -> status.is3xxRedirection(), (request, response) -> {
-                        throw new JiraException(HttpStatus.BAD_GATEWAY, "JIRA_REDIRECT_REJECTED",
-                                "Jira returned an unexpected redirect. Verify the site URL.");
-                    }).body(resultType);
+                        throw redirectRejected();
+                    }).body(resultType));
+    }
+
+    private <T> T execute(Supplier<T> operation) {
+        try {
+            return operation.get();
         } catch (RestClientResponseException exception) {
             throw switch (exception.getStatusCode().value()) {
+                case 400 -> new JiraException(HttpStatus.BAD_GATEWAY, "JIRA_QUERY_FAILED", "Jira rejected the synchronization query. Check the selected project's availability.");
                 case 401 -> new JiraException(HttpStatus.UNPROCESSABLE_ENTITY, "JIRA_AUTH_FAILED",
                         "Jira rejected the credentials. Check the email, token expiry and token type.");
                 case 403 -> new JiraException(HttpStatus.FORBIDDEN, "JIRA_ACCESS_DENIED",
@@ -95,10 +138,20 @@ public class JiraClient {
         return new JiraException(HttpStatus.BAD_GATEWAY, "JIRA_INVALID_RESPONSE", "Jira returned an invalid response.");
     }
 
+    private static JiraException redirectRejected() {
+        return new JiraException(HttpStatus.BAD_GATEWAY, "JIRA_REDIRECT_REJECTED", "Jira returned an unexpected redirect. Verify the site URL.");
+    }
+
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Tenant(String cloudId) {}
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Account(String accountId, Boolean active) {}
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record SpacePage(Integer startAt, Integer maxResults, Integer total, Boolean isLast, List<JiraSpaceResponse> values) {}
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ProjectDetails(String id, String key, String name, String description) {}
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record RemoteIssue(String id, String key, Map<String, Object> fields) {}
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record IssueSearchPage(Boolean isLast, String nextPageToken, List<RemoteIssue> issues) {}
 }

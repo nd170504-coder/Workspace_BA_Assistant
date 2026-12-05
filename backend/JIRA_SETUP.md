@@ -2,7 +2,8 @@
 
 This increment connects one Jira Cloud site to a Workspace, checks credentials,
 reads connection status, disconnects, and lists Jira Spaces (called projects in
-the REST API). It does not import projects/issues or call AI. API tokens are for
+the REST API). For selecting Spaces and importing their issues, continue with
+[JIRA_PROJECTS_API.md](JIRA_PROJECTS_API.md). API tokens are for
 local integration testing; a distributed app should use Atlassian OAuth 2.0 (3LO).
 
 ## Configuration
@@ -107,7 +108,8 @@ Example Space response:
 Members share the connection selected by their Workspace's OWNER/ADMIN; Jira
 results use that connected Atlassian account, not each member's personal Jira
 account. A successful empty page means that account has no visible matching
-Spaces. No Jira data is written and returned projects are not imported yet.
+Spaces. Listing available Spaces does not import projects. Use the separate
+selection and sync endpoints to save chosen Spaces and their issues.
 
 ## Disconnect
 

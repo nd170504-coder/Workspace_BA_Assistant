@@ -54,6 +54,10 @@ class SwaggerDocumentationTest {
                 .andExpect(jsonPath("$.components.schemas.JiraConnectRequest.properties.apiToken.writeOnly").value(true))
                 .andExpect(jsonPath("$.components.schemas.JiraConnectionResponse.properties.apiToken").doesNotExist())
                 .andExpect(jsonPath("$.components.schemas.JiraConnectionResponse.properties.encryptedApiToken").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/workspaces/{workspaceId}/jira-projects/selection'].put.security[0].bearerAuth").isArray())
+                .andExpect(jsonPath("$.paths['/api/workspaces/{workspaceId}/jira-projects'].get.security[0].bearerAuth").isArray())
+                .andExpect(jsonPath("$.paths['/api/workspaces/{workspaceId}/jira-projects/sync'].post.security[0].bearerAuth").isArray())
+                .andExpect(jsonPath("$.paths['/api/workspaces/{workspaceId}/jira-projects/{projectId}/issues'].get.security[0].bearerAuth").isArray())
                 .andExpect(jsonPath("$.paths['/api/auth/refresh'].post.parameters").doesNotExist());
     }
 }

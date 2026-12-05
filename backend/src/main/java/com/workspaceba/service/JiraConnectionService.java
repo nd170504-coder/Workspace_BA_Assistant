@@ -110,7 +110,7 @@ public class JiraConnectionService {
         }
     }
 
-    private WorkspaceMember requireMember(Jwt jwt, String workspaceId) {
+    WorkspaceMember requireMember(Jwt jwt, String workspaceId) {
         var user = users.findBySupabaseUserId(jwt.getSubject()).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Profile not found. Call POST /api/users/me/sync first."));
         if (user.getStatus() != UserStatus.ACTIVE) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Account is suspended.");
@@ -118,13 +118,42 @@ public class JiraConnectionService {
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Workspace not found."));
     }
 
-    private void lockWorkspace(String workspaceId) {
+    void lockWorkspace(String workspaceId) {
         workspaces.findByIdForUpdate(workspaceId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Workspace not found."));
     }
 
-    private static void requireManager(WorkspaceMember member) {
+    static void requireManager(WorkspaceMember member) {
         if (member.getRole() != WorkspaceRole.OWNER && member.getRole() != WorkspaceRole.ADMIN) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only OWNER or ADMIN can manage the Jira connection.");
+        }
+    }
+
+    JiraConnection requireConnected(String workspaceId) {
+        JiraConnection connection = connections.findByWorkspaceId(workspaceId).orElseThrow(JiraConnectionService::notConnected);
+        if (connection.getStatus() != ConnectionStatus.CONNECTED || connection.getEncryptedApiToken() == null
+                || connection.getJiraEmail() == null) throw notConnected();
+        return connection;
+    }
+
+    @Transactional(noRollbackFor = JiraException.class)
+    String verifiedToken(JiraConnection connection) {
+        String token = cipher.decrypt(connection.getEncryptedApiToken(), connection.getWorkspace().getId());
+        try {
+            jira.verify(connection.getSiteUrl(), connection.getCloudId(), connection.getTokenType(), connection.getJiraEmail(), token);
+            connection.setLastVerifiedAt(Instant.now());
+            connections.saveAndFlush(connection);
+            return token;
+        } catch (JiraException exception) {
+            markAuthenticationFailure(connection, exception);
+            throw exception;
+        }
+    }
+
+    void markAuthenticationFailure(JiraConnection connection, JiraException exception) {
+        if ("JIRA_AUTH_FAILED".equals(exception.getCode()) || "JIRA_ACCOUNT_INACTIVE".equals(exception.getCode())) {
+            connection.setStatus(ConnectionStatus.REAUTH_REQUIRED);
+            connection.setEncryptedApiToken(null);
+            connections.saveAndFlush(connection);
         }
     }
 

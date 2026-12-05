@@ -1,6 +1,7 @@
 package com.workspaceba.entity;
 
 import jakarta.persistence.*;
+import com.workspaceba.entity.enums.JiraSyncStatus;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -39,6 +40,21 @@ public class JiraProject {
 
     @Column(columnDefinition = "text")
     private String description;
+
+    @Column(name = "sync_enabled", nullable = false, columnDefinition = "boolean default true")
+    @Builder.Default
+    private boolean syncEnabled = true;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "sync_status", nullable = false, columnDefinition = "varchar(20) default 'NOT_SYNCED'")
+    @Builder.Default
+    private JiraSyncStatus syncStatus = JiraSyncStatus.NOT_SYNCED;
+
+    @Column(name = "last_sync_attempt_at")
+    private Instant lastSyncAttemptAt;
+
+    @Column(name = "last_sync_error", columnDefinition = "text")
+    private String lastSyncError;
 
     @Column(name = "last_synced_at")
     private Instant lastSyncedAt;
