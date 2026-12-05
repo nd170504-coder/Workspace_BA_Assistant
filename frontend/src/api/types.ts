@@ -46,3 +46,36 @@ export interface WorkspaceInput {
   name: string
   description: string
 }
+
+export type JiraTokenType = 'UNSCOPED' | 'SCOPED'
+export interface JiraConnection {
+  id: string | null
+  workspaceId: string
+  siteUrl: string | null
+  cloudId: string | null
+  status: 'CONNECTED' | 'DISCONNECTED' | 'REAUTH_REQUIRED'
+  tokenType: JiraTokenType | null
+  connectedBy: string | null
+  lastVerifiedAt: string | null
+  createdAt: string | null
+  updatedAt: string | null
+}
+export interface JiraConnectInput {
+  siteUrl: string
+  email: string
+  apiToken: string
+  tokenType: JiraTokenType
+}
+export interface JiraSpace {
+  id: string
+  key: string
+  name: string
+  projectTypeKey: string | null
+}
+export interface JiraSpacePage {
+  startAt: number
+  maxResults: number
+  total: number
+  isLast: boolean
+  values: JiraSpace[]
+}

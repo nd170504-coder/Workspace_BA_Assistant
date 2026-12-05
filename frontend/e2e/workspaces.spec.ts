@@ -29,6 +29,10 @@ async function mockApi(page: Page, initial: Workspace[] = []) {
       if (state.rejectOnce) { state.rejectOnce = false; return respond(401, {}) }
       if (request.headers().authorization !== 'Bearer ' + state.token) return respond(401, {})
       if (state.unavailable) return respond(503, {})
+      if (path.endsWith('/jira-connection')) return respond(200, {
+        workspaceId: path.split('/')[3], id: null, status: 'DISCONNECTED', siteUrl: null,
+        cloudId: null, tokenType: null, connectedBy: null, lastVerifiedAt: null, createdAt: null, updatedAt: null,
+      })
       if (path === '/api/workspaces' && request.method() === 'GET') return respond(200, state.items)
       if (path === '/api/workspaces' && request.method() === 'POST') {
         state.creates++
@@ -70,13 +74,13 @@ test('empty state creates workspace, prevents duplicate submit and edits details
   await expect(page).toHaveURL(/\/workspaces\/new-workspace$/)
   expect(state.creates).toBe(1)
   await expect(page.getByRole('heading', { name: 'Sản phẩm mới', exact: true })).toBeVisible()
-  await expect(page.getByRole('status')).toContainText('Workspace đã sẵn sàng')
+  await expect(page.getByRole('status').filter({ hasText: 'Workspace đã sẵn sàng' })).toBeVisible()
   await page.getByRole('button', { name: 'Chỉnh sửa Workspace' }).click()
   await page.getByLabel('Tên Workspace').fill('Sản phẩm đã cập nhật')
   await page.getByLabel('Mô tả', { exact: false }).fill('')
   await page.getByRole('button', { name: 'Lưu thay đổi' }).click()
   await expect(page.getByRole('heading', { name: 'Sản phẩm đã cập nhật', exact: true })).toBeVisible()
-  await expect(page.getByRole('status')).toContainText('Đã lưu thay đổi')
+  await expect(page.getByRole('status').filter({ hasText: 'Đã lưu thay đổi' })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Sản phẩm đã cập nhật', exact: true })).toBeVisible()
   expect(state.items[0].description).toBeNull()

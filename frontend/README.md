@@ -39,7 +39,30 @@ có thể chỉnh sửa. Quyền luôn được backend kiểm tra lại.
 API Workspace gửi bearer token từ bộ nhớ; khi bị 401, ứng dụng refresh phiên
 và thử lại một lần. Có trạng thái tải, danh sách trống, không tìm thấy, lỗi và thử lại.
 Hộp thoại hỗ trợ bàn phím và giữ nội dung nhập khi lưu thất bại.
-Jira và phân tích AI hiện hiển thị “Sắp có”, chưa gọi API cho các chức năng này.
+## Kết nối Jira
+
+Mở chi tiết Workspace để kết nối Jira. OWNER/ADMIN nhập site URL, email Atlassian,
+API token và chọn “Token thường” hoặc “Token có scopes”. Form dùng
+`PUT /api/workspaces/{id}/jira-connection`; backend xác nhận thông tin trước khi lưu.
+Site đã liên kết được giữ cố định khi kết nối lại; email và token không được điền sẵn.
+Token nhập chỉ nằm trong bộ nhớ form, không ghi localStorage/sessionStorage và được
+xóa khỏi form khi kết nối thành công hoặc đóng hộp thoại.
+
+Trạng thái lưu được đọc qua `GET .../jira-connection`. Khi đã kết nối, thành viên
+có thể xem danh sách Jira Space có phân trang qua `GET .../jira-connection/spaces`.
+Danh sách dùng quyền tài khoản Jira đã kết nối, không dùng tài khoản riêng của mỗi
+thành viên. Mốc xác nhận hiển thị là thời gian backend đã lưu, không phải kiểm tra
+live của riêng endpoint trạng thái.
+
+OWNER/ADMIN có thể thay thông tin xác thực hoặc ngắt kết nối bằng
+`DELETE .../jira-connection`. Lỗi token Jira cần kết nối lại không làm mất phiên
+đăng nhập BA Assistant. Lỗi mạng, thiếu scopes, danh sách trống và lỗi cấu hình
+máy chủ có thông báo riêng. Request gọi Jira có timeout 45 giây để chờ các bước
+kiểm tra phía backend.
+
+Chuẩn bị BE theo [JIRA_SETUP.md](../backend/JIRA_SETUP.md), bao gồm khóa mã hóa trong
+`.env`. Không đặt token Jira hoặc khóa mã hóa vào biến `VITE_*`.
+Đồng bộ issues và phân tích AI là các bước tiếp theo, chưa thực hiện trong giao diện này.
 
 ## Cấu trúc
 

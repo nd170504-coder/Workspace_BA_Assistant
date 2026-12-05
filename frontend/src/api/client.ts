@@ -1,4 +1,4 @@
-import type { AuthSession, LoginInput, RegisterInput, RegistrationResult, User, Workspace, WorkspaceInput } from './types'
+import type { AuthSession, LoginInput, RegisterInput, RegistrationResult, User, Workspace, WorkspaceInput, JiraConnection, JiraConnectInput, JiraSpacePage } from './types'
 
 const API_URL = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080').replace(/\/+$/, '')
 
@@ -13,6 +13,19 @@ const errorMessages: Record<string, string> = {
   AUTH_INVALID_RESPONSE: 'Chưa nhận được phản hồi hợp lệ từ dịch vụ đăng nhập.',
   AUTH_INVALID_TOKEN: 'Không thể xác nhận phiên đăng nhập. Vui lòng thử lại.',
   REGISTRATION_FAILED: 'Chưa thể đăng ký. Hãy kiểm tra thông tin và thử lại.',
+  JIRA_INVALID_SITE_URL: 'Nhập địa chỉ gốc dạng https://ten-team.atlassian.net, không kèm đường dẫn.',
+  JIRA_AUTH_FAILED: 'Jira từ chối thông tin kết nối. Kiểm tra email, token, hạn sử dụng và loại token đã chọn.',
+  JIRA_ACCOUNT_INACTIVE: 'Tài khoản Atlassian này đã bị ngừng hoạt động. Hãy kết nối bằng tài khoản khác.',
+  JIRA_ACCESS_DENIED: 'Tài khoản Jira hoặc token chưa có đủ quyền. Hãy kiểm tra quyền truy cập và scopes của token.',
+  JIRA_SITE_NOT_FOUND: 'Không tìm thấy site Jira. Kiểm tra địa chỉ và loại token.',
+  JIRA_SITE_CONFLICT: 'Workspace này đã gắn với một site Jira khác. Hãy dùng lại site đã kết nối hoặc tạo Workspace mới.',
+  JIRA_NOT_CONNECTED: 'Kết nối lại Jira để xem danh sách Space.',
+  JIRA_RATE_LIMITED: 'Jira đang giới hạn số yêu cầu. Hãy chờ một lát rồi thử lại.',
+  JIRA_UNAVAILABLE: 'Chưa thể kết nối đến Jira. Vui lòng thử lại sau.',
+  JIRA_INVALID_RESPONSE: 'Phản hồi từ Jira chưa hợp lệ. Vui lòng thử lại sau.',
+  JIRA_REDIRECT_REJECTED: 'Địa chỉ Jira chuyển hướng ngoài dự kiến. Hãy kiểm tra lại site URL.',
+  JIRA_NOT_CONFIGURED: 'Chức năng Jira chưa được cấu hình trên máy chủ. Vui lòng liên hệ người quản trị.',
+  JIRA_CREDENTIALS_UNAVAILABLE: 'Máy chủ không đọc được thông tin Jira đã lưu. Hãy kết nối lại hoặc liên hệ người quản trị.',
 }
 
 export class ApiError extends Error {
@@ -31,14 +44,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function request<T>(path: string, options: RequestInit = {}, timeoutMs = 20_000): Promise<T> {
   let response: Response
   try {
     response = await fetch(API_URL + path, {
       ...options,
       credentials: 'include',
       cache: 'no-store',
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(timeoutMs),
     })
   } catch {
     throw new ApiError(0, 'Không thể kết nối máy chủ. Hãy kiểm tra kết nối và thử lại.')
@@ -148,4 +161,24 @@ export const workspaceApi = {
 
 export function errorMessage(error: unknown): string {
   return error instanceof ApiError ? error.message : 'Đã có lỗi xảy ra. Vui lòng thử lại.'
+}
+
+function jiraPath(workspaceId: string) {
+  return '/api/workspaces/' + encodeURIComponent(workspaceId) + '/jira-connection'
+}
+
+export const jiraApi = {
+  status: (token: string, id: string) => request<JiraConnection>(jiraPath(id), {
+    headers: { Authorization: 'Bearer ' + token },
+  }),
+  connect: (token: string, id: string, input: JiraConnectInput) => request<JiraConnection>(jiraPath(id), {
+    method: 'PUT', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  }, 45_000),
+  disconnect: (token: string, id: string) => request<void>(jiraPath(id), {
+    method: 'DELETE', headers: { Authorization: 'Bearer ' + token },
+  }),
+  spaces: (token: string, id: string, startAt: number) => request<JiraSpacePage>(jiraPath(id) + '/spaces?startAt=' + startAt + '&maxResults=20', {
+    headers: { Authorization: 'Bearer ' + token },
+  }, 45_000),
 }

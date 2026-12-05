@@ -6,6 +6,7 @@ import { useAuth } from '../auth/useAuth'
 import { Icon } from '../components/Icon'
 import { Notice } from '../components/Notice'
 import { WorkspaceForm } from '../components/WorkspaceForm'
+import { JiraConnectionPanel } from '../components/JiraConnectionPanel'
 
 function dateLabel(value: string) {
   const date = new Date(value)
@@ -48,9 +49,8 @@ export function WorkspaceDetailPage() {
           <dl className="workspace-metadata"><div><dt>Ngày tạo</dt><dd>{dateLabel(current.createdAt)}</dd></div><div><dt>Cập nhật gần nhất</dt><dd>{dateLabel(current.updatedAt)}</dd></div></dl></section>
           <aside className="workspace-access"><span className="workspace-symbol"><Icon name="lock" /></span><h2>Quyền của bạn</h2><span className={'role-badge role-' + current.role.toLowerCase()}>{current.role === 'OWNER' ? 'Chủ sở hữu' : current.role === 'ADMIN' ? 'Quản trị viên' : 'Thành viên'}</span>
             <p>{canEdit ? 'Bạn có thể xem và chỉnh sửa thông tin Workspace này.' : 'Bạn có thể xem thông tin Workspace này. Việc chỉnh sửa dành cho chủ sở hữu và quản trị viên.'}</p><div className="access-note"><Icon name="users" />Không gian dành riêng cho thành viên</div></aside></div>
-        <section className="workspace-next-step"><div><span className="section-label">BƯỚC TIẾP THEO</span><h2>Kết nối dữ liệu. Làm rõ yêu cầu.</h2><p>Không gian đã có. Tiếp theo là đưa dữ liệu dự án vào hành trình phân tích.</p></div><span className="coming-badge">Đang phát triển</span>
-          <div className="future-features"><div><Icon name="link" /><div><h3>Kết nối Jira</h3><p>Chọn dự án và đồng bộ yêu cầu từ Jira.</p></div><span>Sắp có</span></div><div><Icon name="file" /><div><h3>Phân tích cùng AI</h3><p>Nhận diện quy tắc, actor và điểm cần làm rõ.</p></div><span>Sắp có</span></div></div></section>
-        {editing && <WorkspaceForm key={current.id} workspace={current} onClose={() => setEditing(false)} onSaved={value => { setWorkspace(value); setEditing(false); setSaved(true) }} />}
+        <JiraConnectionPanel key={current.id} workspaceId={current.id} canManage={canEdit} />
+        {editing && <WorkspaceForm key={'workspace-form-' + current.id} workspace={current} onClose={() => setEditing(false)} onSaved={value => { setWorkspace(value); setEditing(false); setSaved(true) }} />}
       </>}
   </>
 }
