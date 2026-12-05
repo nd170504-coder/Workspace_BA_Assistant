@@ -1,10 +1,13 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import App from './App'
+import { consumeEmailCallback } from './auth/callback'
 import './index.css'
-import App from './App.tsx'
+
+const callbackResult = consumeEmailCallback()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <App callbackResult={callbackResult} />
   </StrictMode>,
 )

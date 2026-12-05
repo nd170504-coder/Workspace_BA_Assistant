@@ -22,3 +22,10 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Environment and browser tests
+.env
+.env.*
+!.env.example
+/test-results/
+/playwright-report/
