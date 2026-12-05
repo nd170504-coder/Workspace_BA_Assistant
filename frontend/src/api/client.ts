@@ -1,4 +1,4 @@
-import type { AuthSession, LoginInput, RegisterInput, RegistrationResult, User, Workspace, WorkspaceInput, JiraConnection, JiraConnectInput, JiraSpacePage } from './types'
+import type { AuthSession, LoginInput, RegisterInput, RegistrationResult, User, Workspace, WorkspaceInput, JiraConnection, JiraConnectInput, JiraSpacePage, JiraProject, JiraSyncResponse, JiraIssuePage } from './types'
 
 const API_URL = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080').replace(/\/+$/, '')
 
@@ -26,6 +26,12 @@ const errorMessages: Record<string, string> = {
   JIRA_REDIRECT_REJECTED: 'Địa chỉ Jira chuyển hướng ngoài dự kiến. Hãy kiểm tra lại site URL.',
   JIRA_NOT_CONFIGURED: 'Chức năng Jira chưa được cấu hình trên máy chủ. Vui lòng liên hệ người quản trị.',
   JIRA_CREDENTIALS_UNAVAILABLE: 'Máy chủ không đọc được thông tin Jira đã lưu. Hãy kết nối lại hoặc liên hệ người quản trị.',
+  JIRA_NO_PROJECTS_SELECTED: 'Hãy lưu ít nhất một Space được chọn trước khi đồng bộ.',
+  JIRA_PROJECT_UNAVAILABLE: 'Một Space đã chọn không còn tồn tại hoặc tài khoản Jira không có quyền xem.',
+  JIRA_INVALID_PROJECT_ID: 'Space được chọn chưa hợp lệ. Hãy tải lại danh sách từ Jira.',
+  JIRA_QUERY_FAILED: 'Jira từ chối truy vấn đồng bộ. Hãy kiểm tra quyền truy cập Space và thử lại.',
+  JIRA_SYNC_TIMEOUT: 'Đã hết thời gian đồng bộ. Dữ liệu cũ của Space chưa hoàn tất được giữ lại; hãy thử lại.',
+  JIRA_SYNC_LIMIT: 'Space vượt giới hạn đồng bộ hiện tại. Dữ liệu cũ được giữ lại; hãy liên hệ người quản trị.',
 }
 
 export class ApiError extends Error {
@@ -181,4 +187,26 @@ export const jiraApi = {
   spaces: (token: string, id: string, startAt: number) => request<JiraSpacePage>(jiraPath(id) + '/spaces?startAt=' + startAt + '&maxResults=20', {
     headers: { Authorization: 'Bearer ' + token },
   }, 45_000),
+}
+
+function projectPath(id: string) {
+  return '/api/workspaces/' + encodeURIComponent(id) + '/jira-projects'
+}
+
+export const jiraProjectApi = {
+  list: (token: string, id: string) => request<JiraProject[]>(projectPath(id), { headers: { Authorization: 'Bearer ' + token } }),
+  select: (token: string, id: string, jiraProjectIds: string[]) => request<JiraProject[]>(projectPath(id) + '/selection', {
+    method: 'PUT', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jiraProjectIds }),
+  }, 120_000),
+  sync: (token: string, id: string) => request<JiraSyncResponse>(projectPath(id) + '/sync', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + token },
+  }, 120_000),
+  issues: (token: string, id: string, projectId: string, page: number) => request<JiraIssuePage>(projectPath(id) + '/' + encodeURIComponent(projectId) + '/issues?page=' + page + '&size=20', {
+    headers: { Authorization: 'Bearer ' + token },
+  }),
+}
+
+export function jiraErrorMessage(code: string | null): string {
+  return (code && errorMessages[code]) || 'Space chưa thể đồng bộ. Hãy thử lại hoặc kiểm tra quyền truy cập Jira.'
 }

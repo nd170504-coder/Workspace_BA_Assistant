@@ -62,7 +62,28 @@ kiểm tra phía backend.
 
 Chuẩn bị BE theo [JIRA_SETUP.md](../backend/JIRA_SETUP.md), bao gồm khóa mã hóa trong
 `.env`. Không đặt token Jira hoặc khóa mã hóa vào biến `VITE_*`.
-Đồng bộ issues và phân tích AI là các bước tiếp theo, chưa thực hiện trong giao diện này.
+## Chọn Space và đồng bộ ticket
+
+Trong chi tiết Workspace, OWNER/ADMIN tick các Space muốn đồng bộ rồi bấm
+**Lưu lựa chọn**. Lựa chọn giữ nguyên qua các trang Jira, tối đa 20 Space; thao tác
+lưu gửi toàn bộ danh sách numeric Jira IDs đến `PUT .../jira-projects/selection`.
+Giao diện khóa lựa chọn nếu chưa tải được danh sách đã lưu để tránh ghi đè nhầm.
+
+Bấm **Đồng bộ Space đã chọn** để gọi `POST .../jira-projects/sync`. Chỉ đồng bộ
+lựa chọn đã lưu; thay đổi chưa lưu phải được lưu hoặc hủy trước. Request chờ tối
+đa 120 giây vì backend thực hiện đồng bộ ngay trong request. Nút thao tác bị khóa khi
+đang xử lý để tránh gửi trùng. Kết quả HTTP 200 vẫn có thể là PARTIAL_FAILURE hoặc
+FAILED; giao diện đọc trạng thái tổng và từng Space, hiển thị số ticket đọc được,
+tạo mới, cập nhật hoặc lỗi tương ứng.
+
+**Space đã lưu** dùng `GET .../jira-projects`, gồm cả Space tạm dừng và số ticket
+đã lưu. Bỏ tick rồi lưu sẽ ngừng đồng bộ, giữ lại ticket. **Xem ticket** gọi
+`GET .../jira-projects/{localProjectId}/issues` với UUID nội bộ, có phân trang và
+mô tả mở rộng từng ticket. MEMBER chỉ đọc dữ liệu. Ticket đã lưu vẫn xem được
+khi Jira bị ngắt hoặc token cần kết nối lại.
+
+Chi tiết giới hạn và hành vi dữ liệu phía BE: [JIRA_PROJECTS_API.md](../backend/JIRA_PROJECTS_API.md).
+Phân tích AI là bước tiếp theo.
 
 ## Cấu trúc
 

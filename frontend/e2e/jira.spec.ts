@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import type { JiraConnectInput, JiraConnection, JiraSpace, WorkspaceRole } from '../src/api/types'
+import type { JiraConnectInput, JiraConnection, JiraSpace, WorkspaceRole, JiraProject, JiraSyncResponse, JiraIssue } from '../src/api/types'
 
 const user = { id: 'user-a', supabaseUserId: 'auth-a', email: 'member@example.com', displayName: 'Nguyễn Bá Đoàn', status: 'ACTIVE' }
 const disconnected: JiraConnection = {
@@ -13,14 +13,27 @@ const connected: JiraConnection = {
   createdAt: '2026-12-05T12:00:00Z', updatedAt: '2026-12-05T12:00:00Z',
 }
 const path = '/workspaces/workspace-a'
+const savedProject: JiraProject = {
+  id: 'local-project-1', jiraProjectId: '10001', key: 'BADEMO', name: 'BA Assistant Demo', description: null,
+  syncEnabled: true, syncStatus: 'NOT_SYNCED', issueCount: 0, lastSyncAttemptAt: null, lastSyncedAt: null, lastSyncError: null,
+}
+const cachedIssue: JiraIssue = {
+  id: 'local-issue-1', projectId: savedProject.id, jiraIssueId: '20001', key: 'BADEMO-1', summary: 'Khách hàng đặt hàng',
+  descriptionText: 'Chỉ cho phép đặt hàng khi còn tồn kho.', issueType: 'Story', status: 'To Do', parentJiraIssueId: '20000',
+  jiraCreatedAt: '2026-12-05T12:00:00Z', jiraUpdatedAt: '2026-12-05T13:00:00Z', syncedAt: '2026-12-05T13:00:00Z',
+}
 
-async function mockApi(page: Page, options: { role?: WorkspaceRole; connection?: JiraConnection } = {}) {
+async function mockApi(page: Page, options: { role?: WorkspaceRole; connection?: JiraConnection; projects?: JiraProject[] } = {}) {
   const state = {
     connection: { ...(options.connection ?? disconnected) },
     spaces: [{ id: '10001', key: 'BADEMO', name: 'BA Assistant Demo', projectTypeKey: 'software' }] as JiraSpace[],
     connectError: null as string | null, spacesError: null as string | null,
     disconnectError: false, statusError: false, delayConnect: false, rejectAppTokenOnce: false,
     connectCalls: [] as JiraConnectInput[], spaceOffsets: [] as number[], disconnectCalls: 0, refreshes: 0, token: '',
+    projects: (options.projects ?? []).map(project => ({ ...project })), issues: [cachedIssue],
+    selectionCalls: [] as string[][], syncCalls: 0, issueProjectIds: [] as string[],
+    selectionError: false, projectListError: false, rejectSelectionOnce: false, delaySync: false,
+    syncResponse: null as JiraSyncResponse | null,
   }
   await page.route('**/test-api/api/**', async route => {
     const request = route.request()
@@ -38,6 +51,44 @@ async function mockApi(page: Page, options: { role?: WorkspaceRole; connection?:
       id: 'workspace-a', name: 'Đội sản phẩm', description: 'Phân tích yêu cầu sản phẩm.', role: options.role ?? 'OWNER',
       createdBy: 'user-a', createdAt: '2026-12-05T12:00:00Z', updatedAt: '2026-12-05T12:00:00Z',
     })
+    if (apiPath.endsWith('/jira-projects/selection')) {
+      if (state.rejectSelectionOnce) { state.rejectSelectionOnce = false; return respond(401, {}) }
+      const ids = (request.postDataJSON() as { jiraProjectIds: string[] }).jiraProjectIds
+      state.selectionCalls.push(ids)
+      if (state.selectionError) return respond(403, { code: 'JIRA_ACCESS_DENIED' })
+      state.projects = state.projects.map(project => ({ ...project, syncEnabled: ids.includes(project.jiraProjectId) }))
+      for (const id of ids) {
+        if (!state.projects.some(project => project.jiraProjectId === id)) {
+          const live = state.spaces.find(space => space.id === id)!
+          state.projects.push({ ...savedProject, id: 'local-project-' + id, jiraProjectId: id, name: live.name, key: live.key })
+        }
+      }
+      return respond(200, state.projects)
+    }
+    if (apiPath.endsWith('/jira-projects/sync')) {
+      state.syncCalls++
+      if (state.delaySync) await new Promise(resolve => setTimeout(resolve, 350))
+      const result: JiraSyncResponse = state.syncResponse ?? {
+        status: 'SUCCEEDED', startedAt: '2026-12-05T12:00:00Z', completedAt: '2026-12-05T13:00:00Z',
+        projects: state.projects.filter(project => project.syncEnabled).map(project => ({ projectId: project.id, jiraProjectId: project.jiraProjectId,
+          key: project.key, status: 'SUCCEEDED', fetched: 1, created: 1, updated: 0, errorCode: null, errorMessage: null })),
+      }
+      for (const item of result.projects) {
+        const project = state.projects.find(project => project.id === item.projectId)
+        if (project) Object.assign(project, { syncStatus: item.status, issueCount: item.status === 'SUCCEEDED' ? 1 : project.issueCount,
+          lastSyncAttemptAt: result.completedAt, lastSyncedAt: item.status === 'SUCCEEDED' ? result.completedAt : project.lastSyncedAt,
+          lastSyncError: item.errorCode ? item.errorCode + ': safe backend message' : null })
+      }
+      return respond(200, result)
+    }
+    if (apiPath.endsWith('/jira-projects')) return state.projectListError ? respond(503, {}) : respond(200, state.projects)
+    if (apiPath.includes('/jira-projects/') && apiPath.endsWith('/issues')) {
+      const projectId = apiPath.split('/').at(-2)!
+      state.issueProjectIds.push(projectId)
+      const index = Number(url.searchParams.get('page'))
+      return respond(200, { page: index, size: 20, totalElements: state.issues.length, totalPages: Math.ceil(state.issues.length / 20),
+        last: (index + 1) * 20 >= state.issues.length, content: state.issues.slice(index * 20, (index + 1) * 20) })
+    }
     if (apiPath.endsWith('/jira-connection/spaces')) {
       if (state.rejectAppTokenOnce) { state.rejectAppTokenOnce = false; return respond(401, {}) }
       const offset = Number(url.searchParams.get('startAt'))
@@ -204,4 +255,125 @@ test('Jira connection and form fit mobile, and failed disconnect retains connect
   await expect(page.getByRole('dialog')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.screenshot({ path: 'test-results/jira-connect-mobile.png', fullPage: true })
+})
+
+test('selection persists across pages, saves upstream IDs and syncs once before browsing cached tickets', async ({ page }) => {
+  const state = await mockApi(page, { connection: connected })
+  state.spaces = Array.from({ length: 21 }, (_, index) => ({ id: String(10001 + index), key: 'DEMO' + index, name: 'Space ' + index, projectTypeKey: 'software' }))
+  await page.setViewportSize({ width: 1440, height: 1080 })
+  await page.goto(path)
+  await page.getByRole('checkbox', { name: 'Chọn Space Space 0', exact: true }).check()
+  await page.getByRole('button', { name: 'Trang sau', exact: true }).click()
+  await page.getByRole('checkbox', { name: 'Chọn Space Space 20', exact: true }).check()
+  await expect(page.getByText('2/20 Space được chọn', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Đồng bộ Space đã chọn' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Trang trước', exact: true }).click()
+  await expect(page.getByRole('checkbox', { name: 'Chọn Space Space 0', exact: true })).toBeChecked()
+  state.rejectSelectionOnce = true
+  await page.getByRole('button', { name: 'Lưu lựa chọn', exact: true }).click()
+  await expect(page.getByText('Đã lưu danh sách Space được chọn.', { exact: true })).toBeVisible()
+  expect(state.selectionCalls).toEqual([['10001', '10021']])
+  expect(state.refreshes).toBeGreaterThan(1)
+  await page.screenshot({ path: 'test-results/jira-selection-desktop.png', fullPage: true })
+  state.delaySync = true
+  await page.getByRole('button', { name: 'Đồng bộ Space đã chọn' }).click()
+  await expect(page.getByRole('button', { name: 'Đang đồng bộ…', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Ngắt kết nối', exact: true })).toBeDisabled()
+  await expect(page.getByText('Đồng bộ hoàn tất.', { exact: true })).toBeVisible()
+  expect(state.syncCalls).toBe(1)
+  await page.getByRole('button', { name: 'Xem ticket', exact: true }).first().click()
+  const browser = page.getByRole('region', { name: 'Ticket của Space 0', exact: true })
+  await expect(browser.getByText('Khách hàng đặt hàng', { exact: true })).toBeVisible()
+  await browser.getByText('Khách hàng đặt hàng', { exact: true }).click()
+  await expect(browser.getByText('Chỉ cho phép đặt hàng khi còn tồn kho.', { exact: true })).toBeVisible()
+  expect(state.issueProjectIds.every(id => id === 'local-project-10001')).toBe(true)
+  await page.screenshot({ path: 'test-results/jira-sync-tickets-desktop.png', fullPage: true })
+  await page.reload()
+  await expect(page.getByRole('checkbox', { name: 'Chọn Space Space 0', exact: true })).toBeChecked()
+  await expect(page.getByText('2/20 Space được chọn', { exact: true })).toBeVisible()
+})
+
+test('failed selection retains draft, while pause preserves cached tickets after disconnect', async ({ page }) => {
+  const state = await mockApi(page, { connection: connected, projects: [{ ...savedProject, syncStatus: 'SUCCEEDED', issueCount: 1 }] })
+  await page.goto(path)
+  await page.getByRole('checkbox', { name: 'Chọn Space BA Assistant Demo', exact: true }).uncheck()
+  state.selectionError = true
+  await page.getByRole('button', { name: 'Lưu lựa chọn', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('kiểm tra quyền truy cập và scopes')
+  await expect(page.getByRole('checkbox', { name: 'Chọn Space BA Assistant Demo', exact: true })).not.toBeChecked()
+  expect(state.projects[0].syncEnabled).toBe(true)
+  state.selectionError = false
+  await page.getByRole('button', { name: 'Lưu lựa chọn', exact: true }).click()
+  await expect(page.getByText('Đã tạm dừng', { exact: true })).toBeVisible()
+  expect(state.selectionCalls.at(-1)).toEqual([])
+  await page.getByRole('button', { name: 'Ngắt kết nối', exact: true }).click()
+  await expect(page.getByText('Chưa kết nối', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Xem ticket', exact: true }).click()
+  await expect(page.getByText('Khách hàng đặt hàng', { exact: true })).toBeVisible()
+  expect(state.projects[0].issueCount).toBe(1)
+})
+
+test('HTTP 200 partial and failed sync results display errors without reporting success', async ({ page }) => {
+  const second = { ...savedProject, id: 'local-project-2', jiraProjectId: '10002', name: 'Nhân sự', key: 'HRM' }
+  const state = await mockApi(page, { connection: connected, projects: [savedProject, second] })
+  state.syncResponse = { status: 'PARTIAL_FAILURE', startedAt: '2026-12-05T12:00:00Z', completedAt: '2026-12-05T13:00:00Z', projects: [
+    { projectId: savedProject.id, jiraProjectId: '10001', key: 'BADEMO', status: 'SUCCEEDED', fetched: 1, created: 1, updated: 0, errorCode: null, errorMessage: null },
+    { projectId: second.id, jiraProjectId: '10002', key: 'HRM', status: 'FAILED', fetched: 0, created: 0, updated: 0, errorCode: 'JIRA_ACCESS_DENIED', errorMessage: 'DO_NOT_RENDER_UPSTREAM_DETAILS' },
+  ] }
+  await page.goto(path)
+  await page.getByRole('button', { name: 'Đồng bộ Space đã chọn' }).click()
+  const result = page.getByRole('region', { name: 'Kết quả đồng bộ' })
+  await expect(result).toContainText('Đồng bộ hoàn tất một phần')
+  await expect(result).toContainText('kiểm tra quyền truy cập và scopes')
+  await expect(page.getByText('DO_NOT_RENDER_UPSTREAM_DETAILS')).toHaveCount(0)
+  state.syncResponse = { ...state.syncResponse, status: 'FAILED', projects: state.syncResponse.projects.map(project => ({ ...project, status: 'FAILED', fetched: 0, created: 0, errorCode: 'JIRA_RATE_LIMITED' })) }
+  await page.getByRole('button', { name: 'Đồng bộ Space đã chọn' }).click()
+  await expect(result).toContainText('Chưa đồng bộ được các Space đã chọn')
+  await expect(result).not.toContainText('Đồng bộ hoàn tất.')
+})
+
+test('member can paginate cached tickets offline but cannot select or sync', async ({ page }) => {
+  const state = await mockApi(page, { connection: { ...connected, status: 'DISCONNECTED' }, role: 'MEMBER', projects: [{ ...savedProject, issueCount: 21 }] })
+  state.issues = Array.from({ length: 21 }, (_, index) => ({ ...cachedIssue, id: 'issue-' + index, key: 'BADEMO-' + (index + 1), summary: 'Ticket ' + index }))
+  await page.goto(path)
+  await expect(page.getByText('Space đã lưu', { exact: false }).first()).toBeVisible()
+  await expect(page.getByRole('checkbox')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Lưu lựa chọn', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Đồng bộ Space đã chọn' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Xem ticket', exact: true }).click()
+  await expect(page.getByText('Ticket 0', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Trang ticket sau', exact: true }).click()
+  await expect(page.getByText('Ticket 20', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Trang ticket sau', exact: true })).toBeDisabled()
+  await page.getByRole('button', { name: 'Trang ticket trước', exact: true }).click()
+  await expect(page.getByText('Ticket 0', { exact: true })).toBeVisible()
+})
+
+test('unknown saved selection is protected on load failure and maximum selection is enforced', async ({ page }) => {
+  const state = await mockApi(page, { connection: connected })
+  state.projectListError = true
+  await page.goto(path)
+  await expect(page.getByRole('checkbox', { name: 'Chọn Space BA Assistant Demo', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Lưu lựa chọn', exact: true })).toHaveCount(0)
+  state.projectListError = false
+  state.spaces = Array.from({ length: 21 }, (_, index) => ({ id: String(10001 + index), key: 'DEMO' + index, name: 'Space ' + index, projectTypeKey: 'software' }))
+  state.projects = state.spaces.slice(0, 20).map(space => ({ ...savedProject, id: 'local-' + space.id, jiraProjectId: space.id, key: space.key, name: space.name }))
+  await page.getByRole('button', { name: 'Tải lại dữ liệu đã lưu' }).click()
+  await expect(page.getByText('20/20 Space được chọn', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Tải lại Space', exact: true }).click()
+  await page.getByRole('button', { name: 'Trang sau', exact: true }).click()
+  await expect(page.getByRole('checkbox', { name: 'Chọn Space Space 20', exact: true })).toBeDisabled()
+})
+
+test('selection, sync results and ticket descriptions fit mobile', async ({ page }) => {
+  await mockApi(page, { connection: connected, projects: [{ ...savedProject, issueCount: 1, syncStatus: 'SUCCEEDED' }] })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(path)
+  await page.getByRole('button', { name: 'Đồng bộ Space đã chọn' }).click()
+  await expect(page.getByText('Đồng bộ hoàn tất.', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Xem ticket', exact: true }).click()
+  await page.getByText('Khách hàng đặt hàng', { exact: true }).click()
+  await expect(page.getByText('Chỉ cho phép đặt hàng khi còn tồn kho.', { exact: true })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await page.screenshot({ path: 'test-results/jira-sync-tickets-mobile.png', fullPage: true })
 })

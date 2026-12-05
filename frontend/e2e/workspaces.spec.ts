@@ -29,6 +29,7 @@ async function mockApi(page: Page, initial: Workspace[] = []) {
       if (state.rejectOnce) { state.rejectOnce = false; return respond(401, {}) }
       if (request.headers().authorization !== 'Bearer ' + state.token) return respond(401, {})
       if (state.unavailable) return respond(503, {})
+      if (path.endsWith('/jira-projects')) return respond(200, [])
       if (path.endsWith('/jira-connection')) return respond(200, {
         workspaceId: path.split('/')[3], id: null, status: 'DISCONNECTED', siteUrl: null,
         cloudId: null, tokenType: null, connectedBy: null, lastVerifiedAt: null, createdAt: null, updatedAt: null,

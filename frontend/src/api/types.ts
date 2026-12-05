@@ -79,3 +79,56 @@ export interface JiraSpacePage {
   isLast: boolean
   values: JiraSpace[]
 }
+
+export interface JiraProject {
+  id: string
+  jiraProjectId: string
+  key: string
+  name: string
+  description: string | null
+  syncEnabled: boolean
+  syncStatus: 'NOT_SYNCED' | 'SUCCEEDED' | 'FAILED'
+  issueCount: number
+  lastSyncAttemptAt: string | null
+  lastSyncedAt: string | null
+  lastSyncError: string | null
+}
+export interface JiraSyncResult {
+  projectId: string
+  jiraProjectId: string
+  key: string
+  status: 'SUCCEEDED' | 'FAILED'
+  fetched: number
+  created: number
+  updated: number
+  errorCode: string | null
+  errorMessage: string | null
+}
+export interface JiraSyncResponse {
+  status: 'SUCCEEDED' | 'PARTIAL_FAILURE' | 'FAILED'
+  startedAt: string
+  completedAt: string
+  projects: JiraSyncResult[]
+}
+export interface JiraIssue {
+  id: string
+  projectId: string
+  jiraIssueId: string
+  key: string
+  parentJiraIssueId: string | null
+  summary: string
+  descriptionText: string | null
+  issueType: string
+  status: string
+  jiraCreatedAt: string
+  jiraUpdatedAt: string
+  syncedAt: string
+}
+export interface JiraIssuePage {
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+  last: boolean
+  content: JiraIssue[]
+}
