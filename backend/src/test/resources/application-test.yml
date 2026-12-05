@@ -1,0 +1,32 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:workspaceba;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:test-schema.sql
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        hbm2ddl:
+          create_namespaces: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: https://example.supabase.co/auth/v1
+          jwk-set-uri: https://example.supabase.co/auth/v1/.well-known/jwks.json
+
+app:
+  cors:
+    allowed-origin: http://localhost:5173
+  supabase:
+    url: https://example.supabase.co
+    publishable-key: test-publishable-key
+  auth:
+    confirmation-redirect-url: http://localhost:5173/auth/callback

@@ -17,9 +17,35 @@ spring:
           create_namespaces: true
           halt_on_error: true
 
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${SUPABASE_URL}/auth/v1
+          jwk-set-uri: ${SUPABASE_URL}/auth/v1/.well-known/jwks.json
   ai:
     ollama:
       base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
       chat:
         options:
           model: ${OLLAMA_MODEL:qwen3:4b}
+app:
+  cors:
+    allowed-origin: ${FRONTEND_URL:http://localhost:5173}
+  supabase:
+    url: ${SUPABASE_URL}
+    publishable-key: ${SUPABASE_PUBLISHABLE_KEY:}
+  auth:
+    confirmation-redirect-url: ${FRONTEND_URL:http://localhost:5173}/auth/callback
+    cookie-secure: ${AUTH_COOKIE_SECURE:false}
+    cookie-same-site: ${AUTH_COOKIE_SAME_SITE:Lax}
+    refresh-cookie-max-age-days: 30
+springdoc:
+  packages-to-scan: com.workspaceba.controller
+  paths-to-match: /api/**
+  swagger-ui:
+    path: /swagger-ui.html
+    with-credentials: true
+    persist-authorization: false
+    tags-sorter: alpha
+    operations-sorter: alpha

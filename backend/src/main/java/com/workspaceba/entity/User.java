@@ -22,6 +22,9 @@ public class User {
     @Column(nullable = false, updatable = false)
     private String id;
 
+    @Column(name = "supabase_user_id", unique = true, length = 36)
+    private String supabaseUserId;
+
     @Column(nullable = false, unique = true, length = 255)
     private String email;
 
