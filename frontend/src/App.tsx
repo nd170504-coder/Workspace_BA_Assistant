@@ -35,10 +35,10 @@ export default function App({ callbackResult }: { callbackResult: CallbackResult
     <Route path="/login" element={<GuestRoute><LoginPage /></GuestRoute>} />
     <Route path="/register" element={<GuestRoute><RegisterPage /></GuestRoute>} />
     <Route path="/auth/callback" element={<CallbackPage result={currentCallback} />} />
-    <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
-    <Route path="/workspaces" element={<ProtectedRoute><WorkspaceLayout /></ProtectedRoute>}>
-      <Route index element={<WorkspacesPage />} />
-      <Route path=":id" element={<WorkspaceDetailPage />} />
+    <Route element={<ProtectedRoute><WorkspaceLayout /></ProtectedRoute>}>
+      <Route path="/profile" element={<ProfilePage />} />
+      <Route path="/workspaces" element={<WorkspacesPage />} />
+      <Route path="/workspaces/:id" element={<WorkspaceDetailPage />} />
     </Route>
     <Route path="*" element={<AuthLayout showTabs={false}>
       <header className="form-heading"><span className="section-label">404</span><h2>Trang này chưa có.</h2>

@@ -34,7 +34,7 @@ export function WorkspacesPage() {
       <button className="button button-primary" onClick={() => setCreating(true)}><Icon name="plus" />Tạo Workspace</button></header>
     <section className="workspace-intro" aria-label="Hành trình làm việc">
       <div className="intro-copy"><span className="intro-label"><span className="status-dot" /> MỖI DỰ ÁN, MỘT KHỞI ĐẦU RÕ RÀNG</span>
-        <h2>Không gian cho những<br />ý tưởng thành yêu cầu.</h2><p>Bắt đầu bằng một Workspace. Những bước tiếp theo sẽ kết nối dữ liệu và hỗ trợ đội ngũ phân tích.</p></div>
+        <h2>Không gian cho những <br />ý tưởng thành yêu cầu.</h2><p>Bắt đầu bằng một Workspace. Những bước tiếp theo sẽ kết nối dữ liệu và hỗ trợ đội ngũ phân tích.</p></div>
       <ol className="workspace-steps"><li className="current"><span>01</span><div><strong>Tạo Workspace</strong><small>Nền tảng cho đội ngũ của bạn</small></div><Icon name="check" /></li>
         <li><span>02</span><div><strong>Kết nối Jira</strong><small>Sắp có · Tập hợp dữ liệu dự án</small></div><Icon name="link" /></li>
         <li><span>03</span><div><strong>Phân tích yêu cầu</strong><small>Sắp có · Từ dữ liệu đến sự rõ ràng</small></div><Icon name="file" /></li></ol>
