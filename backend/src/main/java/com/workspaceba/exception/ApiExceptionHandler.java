@@ -12,6 +12,13 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+    @ExceptionHandler(JiraException.class)
+    public ProblemDetail handleJiraError(JiraException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(exception.getStatus(), exception.getMessage());
+        problem.setProperty("code", exception.getCode());
+        return problem;
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     public ProblemDetail handleResponseStatus(ResponseStatusException exception) {
         return ProblemDetail.forStatusAndDetail(exception.getStatusCode(),
@@ -41,6 +48,6 @@ public class ApiExceptionHandler {
     public ProblemDetail handleDataConflict(DataIntegrityViolationException exception) {
         return ProblemDetail.forStatusAndDetail(
                 HttpStatus.CONFLICT,
-                "Profile data conflicts with an existing record. Retry the request.");
+                "Data conflicts with an existing record. Reload and retry the request.");
     }
 }

@@ -47,6 +47,13 @@ class SwaggerDocumentationTest {
                 .andExpect(jsonPath("$.paths['/api/workspaces/{id}'].get.security[0].bearerAuth").isArray())
                 .andExpect(jsonPath("$.paths['/api/workspaces/{id}'].patch.security[0].bearerAuth").isArray())
                 .andExpect(jsonPath("$.paths['/api/workspaces'].post.parameters").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/workspaces/{workspaceId}/jira-connection'].put.security[0].bearerAuth").isArray())
+                .andExpect(jsonPath("$.paths['/api/workspaces/{workspaceId}/jira-connection'].get.security[0].bearerAuth").isArray())
+                .andExpect(jsonPath("$.paths['/api/workspaces/{workspaceId}/jira-connection'].delete.security[0].bearerAuth").isArray())
+                .andExpect(jsonPath("$.paths['/api/workspaces/{workspaceId}/jira-connection/spaces'].get.security[0].bearerAuth").isArray())
+                .andExpect(jsonPath("$.components.schemas.JiraConnectRequest.properties.apiToken.writeOnly").value(true))
+                .andExpect(jsonPath("$.components.schemas.JiraConnectionResponse.properties.apiToken").doesNotExist())
+                .andExpect(jsonPath("$.components.schemas.JiraConnectionResponse.properties.encryptedApiToken").doesNotExist())
                 .andExpect(jsonPath("$.paths['/api/auth/refresh'].post.parameters").doesNotExist());
     }
 }

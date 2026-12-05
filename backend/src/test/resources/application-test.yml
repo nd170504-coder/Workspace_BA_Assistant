@@ -23,6 +23,8 @@ spring:
           jwk-set-uri: https://example.supabase.co/auth/v1/.well-known/jwks.json
 
 app:
+  jira:
+    token-encryption-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
   cors:
     allowed-origin: http://localhost:5173
   supabase:

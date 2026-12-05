@@ -30,6 +30,8 @@ spring:
         options:
           model: ${OLLAMA_MODEL:qwen3:4b}
 app:
+  jira:
+    token-encryption-key: ${JIRA_TOKEN_ENCRYPTION_KEY:}
   cors:
     allowed-origin: ${FRONTEND_URL:http://localhost:5173}
   supabase:
