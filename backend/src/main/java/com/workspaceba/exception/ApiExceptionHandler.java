@@ -8,9 +8,16 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+    @ExceptionHandler(ResponseStatusException.class)
+    public ProblemDetail handleResponseStatus(ResponseStatusException exception) {
+        return ProblemDetail.forStatusAndDetail(exception.getStatusCode(),
+                exception.getReason() == null ? "Request failed." : exception.getReason());
+    }
+
     @ExceptionHandler(AuthException.class)
     public ProblemDetail handleAuthError(AuthException exception) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(

@@ -41,6 +41,12 @@ class SwaggerDocumentationTest {
                 .andExpect(jsonPath("$.paths['/api/auth/login'].post.security[0].csrfToken").isArray())
                 .andExpect(jsonPath("$.paths['/api/auth/login'].post.security[0].bearerAuth").doesNotExist())
                 .andExpect(jsonPath("$.paths['/api/users/me'].get.security[0].bearerAuth").isArray())
+                .andExpect(jsonPath("$.paths['/api/workspaces'].post.responses['201']").exists())
+                .andExpect(jsonPath("$.paths['/api/workspaces'].post.security[0].bearerAuth").isArray())
+                .andExpect(jsonPath("$.paths['/api/workspaces'].get.security[0].bearerAuth").isArray())
+                .andExpect(jsonPath("$.paths['/api/workspaces/{id}'].get.security[0].bearerAuth").isArray())
+                .andExpect(jsonPath("$.paths['/api/workspaces/{id}'].patch.security[0].bearerAuth").isArray())
+                .andExpect(jsonPath("$.paths['/api/workspaces'].post.parameters").doesNotExist())
                 .andExpect(jsonPath("$.paths['/api/auth/refresh'].post.parameters").doesNotExist());
     }
 }
